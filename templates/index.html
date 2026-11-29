@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaisaLens — Personal Bank Statement Analyzer</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("paisaLensTheme");
+        const dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch {}
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/static/img/paisa-lens-logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/static/js/theme.js" defer></script>
+  <script src="/static/js/formatters.js" defer></script>
+  <script src="/static/js/api.js" defer></script>
+  <script src="/static/js/charts.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <a href="/" class="brand-home-link" title="Back to Home">← Home</a>
+        <a href="/" class="brand-link">
+          <img src="/static/img/paisa-lens-logo.svg" alt="" class="brand-logo" width="28" height="28" />
+          <span class="brand-mark">PaisaLens</span>
+        </a>
+        <span class="brand-tagline">Your Money. Your Habits. Your Insights.</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode" aria-pressed="false">
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <svg class="icon-sun is-hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+          </svg>
+        </button>
+        <select id="statementSelect" class="statement-select is-hidden" aria-label="Select uploaded statement"></select>
+        <button id="uploadNewBtn" type="button" class="btn is-hidden">Upload Statement</button>
+        <button id="exportPdfBtn" type="button" class="btn btn-accent is-hidden">Export PDF Report</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Upload View -->
+    <section id="uploadView" class="upload-panel" aria-label="Upload Bank Statement">
+      <h1 class="upload-title">Analyze your bank statement</h1>
+      <p class="upload-subtitle">
+        Upload a text-based PDF bank statement to extract transactions, categorize spending, detect recurring bills, and review insights.
+      </p>
+
+      <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop PDF file here or click to browse">
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 16V4m0 0l-4 4m4-4l4 4" />
+            <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+          </svg>
+        </div>
+        <p class="dropzone-primary">Drop your PDF statement here, or click to select</p>
+        <p class="dropzone-hint">Supports Indian bank statement PDFs up to 15 MB</p>
+        <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" class="is-hidden" />
+      </div>
+
+      <div id="uploadStatus" class="status-banner is-hidden" role="status"></div>
+
+      {% if sample_available %}
+      <div class="sample-cta-row">
+        <span class="panel-subtitle">Want to explore first?</span>
+        <button id="trySampleBtn" type="button" class="btn btn-sm">Try with Sample Statement</button>
+      </div>
+      {% endif %}
+
+      <div class="privacy-note">
+        <strong>Privacy guarantee:</strong> No bank login credentials required. Uploaded PDFs are processed in a temporary directory and deleted immediately after extraction. Only anonymized aggregate statistics are sent when requesting AI insights.
+      </div>
+    </section>
+
+    <!-- Dashboard Workspace -->
+    <section id="dashboardView" class="is-hidden" aria-label="Financial Dashboard">
+      <!-- Global Filter Bar -->
+      <form id="filterBar" class="filter-bar" autocomplete="off">
+        <div class="filter-field">
+          <label for="filterStartDate">From Date</label>
+          <input id="filterStartDate" type="date" />
+        </div>
+        <div class="filter-field">
+          <label for="filterEndDate">To Date</label>
+          <input id="filterEndDate" type="date" />
+        </div>
+        <div class="filter-field">
+          <label for="filterCategory">Category</label>
+          <select id="filterCategory">
+            <option value="all">All Categories</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filterType">Type</label>
+          <select id="filterType">
+            <option value="all">All Types</option>
+            <option value="debit">Debit Only</option>
+            <option value="credit">Credit Only</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filterSearch">Merchant / Search</label>
+          <input id="filterSearch" type="search" placeholder="Swiggy, Amazon, UTR..." />
+        </div>
+        <button id="clearFiltersBtn" type="button" class="btn">Reset</button>
+      </form>
+
+      <!-- Scrollable Navigation Tabs -->
+      <nav class="tab-strip" role="tablist" aria-label="Dashboard sections">
+        <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trends">Trends &amp; Merchants</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="intelligence">Intelligence &amp; AI</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="transactions">Transactions</button>
+      </nav>
+
+      <!-- Tab 1: Overview -->
+      <div id="tab-overview" class="tab-panel is-active" role="tabpanel">
+        <div id="kpiGrid" class="kpi-grid"></div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Category-Wise Expenses</h2>
+                <p class="panel-subtitle">Share of total expenditure</p>
+              </div>
+            </div>
+            <div class="doughnut-layout">
+              <div class="doughnut-wrap">
+                <canvas id="categoryDoughnutChart"></canvas>
+                <div class="doughnut-center">
+                  <span class="doughnut-center-label">Total Spend</span>
+                  <span id="doughnutCenterTotal" class="doughnut-center-value tabular">₹0.00</span>
+                </div>
+              </div>
+              <ul id="categoryLegend" class="chart-legend"></ul>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Monthly Spending</h2>
+                <p class="panel-subtitle">Total expenditure per month</p>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="monthlyBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Trends & Merchants -->
+      <div id="tab-trends" class="tab-panel" role="tabpanel">
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Spending Trend</h2>
+                <p class="panel-subtitle">Expenditure over time</p>
+              </div>
+              <div class="segmented" role="group" aria-label="Trend granularity">
+                <button id="trendDailyBtn" type="button" class="is-active">Daily</button>
+                <button id="trendWeeklyBtn" type="button">Weekly</button>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="trendLineChart"></canvas>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Income vs. Expenses</h2>
+                <p class="panel-subtitle">Monthly cash inflow and outflow (excluding self-transfers)</p>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="debitCreditChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2 class="panel-title">Top Spending Merchants</h2>
+            </div>
+            <ul id="highestMerchantsList" class="ranked-list"></ul>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2 class="panel-title">Most Frequent Merchants</h2>
+            </div>
+            <ul id="frequentMerchantsList" class="ranked-list"></ul>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2 class="panel-title">Highest-Spending Days</h2>
+            </div>
+            <ul id="highestDaysList" class="ranked-list"></ul>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2 class="panel-title">Largest Individual Transactions</h2>
+            </div>
+            <ul id="largestTxnsList" class="ranked-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Intelligence & AI -->
+      <div id="tab-intelligence" class="tab-panel" role="tabpanel">
+        <div class="panel-card" style="margin-bottom: 18px;">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Financial Insights &amp; Recommendations</h2>
+              <p id="insightsSourceLabel" class="panel-subtitle">Loading insights...</p>
+            </div>
+            <button id="refreshInsightsBtn" type="button" class="btn btn-sm">Refresh Insights</button>
+          </div>
+          <div id="insightsErrorBanner" class="status-banner is-warning is-hidden"></div>
+          <p id="insightsSummaryText" style="margin: 8px 0 0;"></p>
+          <div id="insightsGrid" class="insights-grid"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Unusual Transactions</h2>
+                <p class="panel-subtitle">Statistical outlier detection (Z-score &amp; IQR)</p>
+              </div>
+            </div>
+            <div id="anomaliesContainer"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Recurring Expenses</h2>
+                <p class="panel-subtitle">Subscriptions, EMIs, and periodic bills</p>
+              </div>
+            </div>
+            <ul id="recurringList" class="ranked-list"></ul>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Spending Behavior &amp; Month-over-Month Shifts</h2>
+              <p id="behaviorSummaryMeta" class="panel-subtitle"></p>
+            </div>
+          </div>
+          <ul id="momDeltasList" class="ranked-list"></ul>
+        </div>
+      </div>
+
+      <!-- Tab 4: Transactions -->
+      <div id="tab-transactions" class="tab-panel" role="tabpanel">
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Transaction History</h2>
+              <p id="txnCountLabel" class="panel-subtitle">0 transactions</p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="txn-table">
+              <thead>
+                <tr>
+                  <th data-sort="txn_date">Date</th>
+                  <th data-sort="description">Description</th>
+                  <th data-sort="category">Category</th>
+                  <th data-sort="debit" class="is-right">Debit</th>
+                  <th data-sort="credit" class="is-right">Credit</th>
+                  <th data-sort="balance" class="is-right">Balance</th>
+                </tr>
+              </thead>
+              <tbody id="txnTableBody"></tbody>
+            </table>
+          </div>
+
+          <div id="mobileTxnList" class="mobile-txn-list"></div>
+
+          <div class="pagination-bar">
+            <span id="paginationInfo" class="tabular">Page 1 of 1</span>
+            <div style="display: flex; gap: 8px;">
+              <button id="prevPageBtn" type="button" class="btn btn-sm">Previous</button>
+              <button id="nextPageBtn" type="button" class="btn btn-sm">Next</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="app-footer-inner">
+      <span>PaisaLens · Made by Harman Pahalajani and Harshita Raghuwanshi</span>
+      <div class="app-footer-links">
+        <a href="/">Home</a>
+        <a href="/#what-we-do">Features</a>
+        <a href="/#privacy">Privacy Guarantee</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

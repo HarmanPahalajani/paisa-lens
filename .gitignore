@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Database & local data
+*.db
+paisa_lens.db
+*.sqlite
+*.sqlite3
+sample_data/*.pdf
+tmp/
