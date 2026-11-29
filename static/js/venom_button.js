@@ -404,9 +404,8 @@ void main(){
         return;
       }
 
-      const isDark = document.documentElement.dataset.theme === "dark";
-      const goo = isDark ? hexToRgb("#0891B2", [0.03, 0.57, 0.70]) : hexToRgb("#2457FF", [0.14, 0.34, 1.0]);
-      const shine = isDark ? hexToRgb("#67E8F9", [0.4, 0.91, 0.98]) : hexToRgb("#6B8EFF", [0.42, 0.56, 1.0]);
+      const goo = hexToRgb("#2457FF", [0.14, 0.34, 1.0]);
+      const shine = hexToRgb("#6B8EFF", [0.42, 0.56, 1.0]);
 
       const pressTo = pressed ? 0.97 : 1;
       for (let i = 0; i < 4; i++) {
@@ -613,7 +612,7 @@ void main(){
       const mtx = me.x + moundDir.x * mlen;
       const mty = me.y + moundDir.y * mlen;
 
-      const shadowK = isDark ? 0.0 : 0.22;
+      const shadowK = 0.22;
       const still = mode === "idle" && spikes.length === 0 && mr === 0;
       const glKey = still ? [w, h, pill.x, pill.y, pill.w, pill.h, lean.toFixed(3), goo, shine, shadowK].join("|") : "";
 
@@ -656,9 +655,6 @@ void main(){
     const ro = new ResizeObserver(fit);
     ro.observe(stage);
     ro.observe(btn);
-    window.addEventListener("paisaLensThemeChange", () => {
-      lastGlKey = "";
-    });
     fit();
     raf = requestAnimationFrame(draw);
   }

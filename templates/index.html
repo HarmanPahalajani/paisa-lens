@@ -4,16 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PaisaLens — Personal Bank Statement Analyzer</title>
-  <script>
-    (() => {
-      try {
-        const saved = localStorage.getItem("paisaLensTheme");
-        document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
-      } catch {
-        document.documentElement.dataset.theme = "light";
-      }
-    })();
-  </script>
   <link rel="icon" type="image/svg+xml" href="/static/img/paisa-lens-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,7 +11,6 @@
   <link rel="stylesheet" href="/static/css/tokens.css" />
   <link rel="stylesheet" href="/static/css/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="/static/js/theme.js" defer></script>
   <script src="/static/js/formatters.js" defer></script>
   <script src="/static/js/api.js" defer></script>
   <script src="/static/js/charts.js" defer></script>
@@ -39,15 +28,6 @@
         <span class="brand-tagline">Your Money. Your Habits. Your Insights.</span>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode" aria-pressed="false">
-          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-          </svg>
-          <svg class="icon-sun is-hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
-          </svg>
-        </button>
         <select id="statementSelect" class="statement-select is-hidden" aria-label="Select uploaded statement"></select>
         <button id="uploadNewBtn" type="button" class="btn is-hidden">Upload Statement</button>
         <button id="exportPdfBtn" type="button" class="btn btn-accent is-hidden">Export PDF Report</button>

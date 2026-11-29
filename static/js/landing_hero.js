@@ -4,19 +4,113 @@ import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 
 (() => {
-  // Mobile menu & scroll reveal
-  const menuBtn = document.getElementById("mobileMenuBtn");
-  const mobileDrawer = document.getElementById("mobileDrawer");
-  if (menuBtn && mobileDrawer) {
-    menuBtn.addEventListener("click", () => {
-      const open = mobileDrawer.classList.toggle("is-open");
-      menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  // Top bar scroll state + Accessible Left Side Drawer
+  const topNav = document.getElementById("topNav");
+  const menuBtn = document.getElementById("menuToggleBtn");
+  const sideDrawer = document.getElementById("sideDrawer");
+  const drawerScrim = document.getElementById("drawerScrim");
+  const mainEl = document.querySelector("main");
+  const footerEl = document.querySelector("footer");
+
+  if (topNav) {
+    const syncNavScroll = () => {
+      topNav.classList.toggle("is-scrolled", window.scrollY > 12);
+    };
+    syncNavScroll();
+    window.addEventListener("scroll", syncNavScroll, { passive: true });
+  }
+
+  let isDrawerOpen = false;
+  let closeTimer = 0;
+
+  function setBackgroundInert(inertVal) {
+    [mainEl, footerEl].forEach((el) => {
+      if (!el) return;
+      if (inertVal) el.setAttribute("inert", "");
+      else el.removeAttribute("inert");
     });
-    mobileDrawer.querySelectorAll("a").forEach((link) => {
-      link.addEventListener("click", () => {
-        mobileDrawer.classList.remove("is-open");
-        menuBtn.setAttribute("aria-expanded", "false");
-      });
+  }
+
+  function openDrawer() {
+    if (!menuBtn || !sideDrawer || !drawerScrim || isDrawerOpen) return;
+    clearTimeout(closeTimer);
+    isDrawerOpen = true;
+
+    const scrollbarW = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+    if (scrollbarW > 0) document.body.style.paddingRight = `${scrollbarW}px`;
+    document.body.style.overflow = "hidden";
+
+    drawerScrim.hidden = false;
+    sideDrawer.hidden = false;
+    setBackgroundInert(true);
+
+    requestAnimationFrame(() => {
+      drawerScrim.classList.add("is-open");
+      sideDrawer.classList.add("is-open");
+    });
+
+    menuBtn.setAttribute("aria-expanded", "true");
+    menuBtn.setAttribute("aria-label", "Close navigation menu");
+
+    const firstLink = sideDrawer.querySelector("a, button");
+    if (firstLink) firstLink.focus({ preventScroll: true });
+  }
+
+  function closeDrawer(restoreFocus = true) {
+    if (!menuBtn || !sideDrawer || !drawerScrim || !isDrawerOpen) return;
+    isDrawerOpen = false;
+
+    drawerScrim.classList.remove("is-open");
+    sideDrawer.classList.remove("is-open");
+    menuBtn.setAttribute("aria-expanded", "false");
+    menuBtn.setAttribute("aria-label", "Open navigation menu");
+    setBackgroundInert(false);
+
+    document.body.style.overflow = "";
+    document.body.style.paddingRight = "";
+
+    closeTimer = window.setTimeout(() => {
+      if (!isDrawerOpen) {
+        drawerScrim.hidden = true;
+        sideDrawer.hidden = true;
+      }
+    }, 280);
+
+    if (restoreFocus) menuBtn.focus({ preventScroll: true });
+  }
+
+  if (menuBtn && sideDrawer && drawerScrim) {
+    menuBtn.addEventListener("click", () => {
+      if (isDrawerOpen) closeDrawer(true);
+      else openDrawer();
+    });
+
+    drawerScrim.addEventListener("click", () => closeDrawer(true));
+
+    sideDrawer.querySelectorAll(".drawer-link").forEach((link) => {
+      link.addEventListener("click", () => closeDrawer(false));
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!isDrawerOpen) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeDrawer(true);
+        return;
+      }
+      if (e.key === "Tab") {
+        const focusables = [menuBtn, ...sideDrawer.querySelectorAll("a[href], button:not(:disabled)")];
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     });
   }
 
@@ -177,42 +271,15 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
   const materials = [];
   let totalWordWidth = 6.5;
 
-  function getThemeConfig() {
-    const cs = getComputedStyle(document.documentElement);
-    const isDark = document.documentElement.dataset.theme === "dark";
-    const restHex = cs.getPropertyValue("--hero-letter").trim() || (isDark ? "#22d3ee" : "#2457ff");
-    const hoverHex = cs.getPropertyValue("--hero-letter-hover").trim() || (isDark ? "#ff4fa3" : "#ff4d6d");
-
-    return {
-      isDark,
-      restColor: new THREE.Color(restHex),
-      hoverColor: new THREE.Color(hoverHex),
-      // Darker shade of the same hue, never black
-      restEmissive: new THREE.Color(isDark ? 0x085a68 : 0x0b2580),
-      hoverEmissive: new THREE.Color(isDark ? 0x8c1350 : 0x8c122d),
-      emissiveIntensity: isDark ? 0.42 : 0.30,
-      shadowOpacity: isDark ? 0.20 : 0.48,
-      gridLine: isDark ? "rgba(242, 240, 234, 0.07)" : "rgba(20, 20, 19, 0.07)",
-    };
-  }
-
-  let themeCfg = getThemeConfig();
-
-  function syncTheme() {
-    themeCfg = getThemeConfig();
-    shadowMat.opacity = themeCfg.shadowOpacity;
-    letterMeshes.forEach((item) => {
-      item.material.emissiveIntensity = themeCfg.emissiveIntensity;
-      if (reducedMotion) {
-        item.material.color.copy(themeCfg.restColor);
-        item.material.emissive.copy(themeCfg.restEmissive);
-      }
-    });
-    if (reducedMotion) {
-      drawBgGraph(0);
-      renderer.render(scene, camera);
-    }
-  }
+  const themeCfg = {
+    restColor: new THREE.Color(0x2457ff),
+    hoverColor: new THREE.Color(0xff4d6d),
+    restEmissive: new THREE.Color(0x0b2580),
+    hoverEmissive: new THREE.Color(0x8c122d),
+    emissiveIntensity: 0.30,
+    shadowOpacity: 0.48,
+    gridLine: "rgba(20, 20, 19, 0.07)",
+  };
 
   function fitCameraToStage() {
     const w = stage.clientWidth || 320;
@@ -324,7 +391,6 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 
       shadowPlane.scale.x = totalWordWidth / 6.5;
       fitCameraToStage();
-      syncTheme();
       renderer.render(scene, camera);
     },
     undefined,
@@ -462,18 +528,12 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
       const b = Math.round(barCol.b * 255);
 
       const grad = ctx.createLinearGradient(0, topY, 0, bgHeight);
-      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${themeCfg.isDark ? 0.78 : 0.70})`);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.70)`);
       grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.04)`);
 
-      ctx.save();
-      if (themeCfg.isDark) {
-        ctx.shadowColor = `rgba(${r}, ${g}, ${b}, 0.45)`;
-        ctx.shadowBlur = 10;
-      }
       ctx.fillStyle = grad;
       drawRoundedTopBar(ctx, colX, topY, barW, h, 4);
       ctx.fill();
-      ctx.restore();
     }
 
     // 3. Horizontal fade mask at left and right ends
@@ -641,7 +701,6 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
     if (isTabVisible) startLoop();
   });
 
-  window.addEventListener("paisaLensThemeChange", syncTheme);
   window.addEventListener("resize", () => {
     fitCameraToStage();
     resizeBg();

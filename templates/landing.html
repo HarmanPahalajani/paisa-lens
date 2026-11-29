@@ -5,15 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Paisa Lens — Personal Bank Statement Analyzer</title>
   <script>
-    (() => {
-      document.documentElement.classList.add("js");
-      try {
-        const saved = localStorage.getItem("paisaLensTheme");
-        document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
-      } catch {
-        document.documentElement.dataset.theme = "light";
-      }
-    })();
+    document.documentElement.classList.add("js");
   </script>
   <link rel="icon" type="image/svg+xml" href="/static/img/paisa-lens-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,53 +23,41 @@
       }
     }
   </script>
-  <script src="/static/js/theme.js" defer></script>
   <script src="/static/js/venom_button.js" defer></script>
   <script type="module" src="/static/js/landing_hero.js"></script>
 </head>
-<body>
-  <header class="landing-nav">
+<body id="top">
+  <header id="topNav" class="landing-nav">
     <div class="landing-nav-inner">
       <div class="nav-left">
-        <a href="/" class="landing-brand">
+        <button id="menuToggleBtn" type="button" class="hamburger-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sideDrawer">
+          <span class="hamburger-lines" aria-hidden="true">
+            <span class="h-line h-line-1"></span>
+            <span class="h-line h-line-2"></span>
+            <span class="h-line h-line-3"></span>
+          </span>
+        </button>
+
+        <a href="#top" class="landing-brand">
           <img src="/static/img/paisa-lens-logo.svg" alt="" width="28" height="28" />
           <span>Paisa Lens</span>
         </a>
-
-        <nav class="landing-links" aria-label="Primary navigation">
-          <a href="#what-we-do">What We Do</a>
-          <a href="#how-it-works">How It Works</a>
-          <a href="#why-paisa-lens">Why Paisa Lens</a>
-          <a href="#privacy">Privacy</a>
-        </nav>
       </div>
-
-      <div class="nav-actions">
-        <button type="button" class="btn theme-toggle-btn" data-theme-toggle aria-label="Toggle dark mode" aria-pressed="false">
-          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-          </svg>
-          <svg class="icon-sun is-hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
-          </svg>
-        </button>
-        <a href="/dashboard" class="btn btn-accent">Launch Analyzer</a>
-        <button id="mobileMenuBtn" type="button" class="mobile-menu-btn" aria-label="Toggle menu" aria-expanded="false">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-    <div id="mobileDrawer" class="mobile-drawer">
-      <a href="#what-we-do">What We Do</a>
-      <a href="#how-it-works">How It Works</a>
-      <a href="#why-paisa-lens">Why Paisa Lens</a>
-      <a href="#privacy">Privacy</a>
-      <a href="/dashboard" class="btn btn-accent">Use</a>
     </div>
   </header>
+
+  <div id="drawerScrim" class="drawer-scrim" hidden></div>
+  <aside id="sideDrawer" class="side-drawer" role="dialog" aria-modal="true" aria-label="Navigation menu" hidden>
+    <nav class="drawer-nav" aria-label="Site navigation">
+      <a href="#what-we-do" class="drawer-link" style="--d:0">What We Do</a>
+      <a href="#how-it-works" class="drawer-link" style="--d:1">How It Works</a>
+      <a href="#why-paisa-lens" class="drawer-link" style="--d:2">Why Paisa Lens</a>
+      <a href="#privacy" class="drawer-link" style="--d:3">Privacy</a>
+    </nav>
+    <div class="drawer-footer">
+      <a href="/dashboard" class="btn btn-accent drawer-cta">Launch Analyzer</a>
+    </div>
+  </aside>
 
   <main>
     <!-- Centered Editorial Hero (Three.js 3D Letters + Grid Bar Graph + Venom CTA + 6 Side Feature Tiles) -->

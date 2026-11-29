@@ -267,33 +267,6 @@ window.PLCharts = (() => {
     });
   }
 
-  window.addEventListener("paisaLensThemeChange", () => {
-    const theme = getThemeColors();
-    if (instances.doughnut) {
-      instances.doughnut.data.datasets[0].borderColor = theme.surface;
-      instances.doughnut.update("none");
-    }
-    if (instances.monthly) {
-      instances.monthly.options.scales.x.ticks.color = theme.inkSecondary;
-      instances.monthly.options.scales.y.ticks.color = theme.inkSecondary;
-      instances.monthly.options.scales.y.grid.color = theme.grid;
-      instances.monthly.update("none");
-    }
-    if (instances.trend) {
-      instances.trend.options.scales.x.ticks.color = theme.inkSecondary;
-      instances.trend.options.scales.y.ticks.color = theme.inkSecondary;
-      instances.trend.options.scales.y.grid.color = theme.grid;
-      instances.trend.update("none");
-    }
-    if (instances.debitCredit) {
-      instances.debitCredit.options.plugins.legend.labels.color = theme.inkSecondary;
-      instances.debitCredit.options.scales.x.ticks.color = theme.inkSecondary;
-      instances.debitCredit.options.scales.y.ticks.color = theme.inkSecondary;
-      instances.debitCredit.options.scales.y.grid.color = theme.grid;
-      instances.debitCredit.update("none");
-    }
-  });
-
   return {
     renderCategoryDoughnut,
     renderMonthlyBar,
