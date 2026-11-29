@@ -38,6 +38,47 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
     revealItems.forEach((el) => el.classList.add("is-visible"));
   }
 
+  // "How Paisa Lens works" sequential scroll-triggered flow
+  const flowList = document.getElementById("howItWorksFlow");
+  if (flowList) {
+    const flowNodes = Array.from(flowList.children);
+    const reducedPref = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedPref || !("IntersectionObserver" in window)) {
+      flowNodes.forEach((n) => n.classList.add("is-revealed"));
+    } else if (window.innerWidth >= 1200) {
+      // Desktop horizontal sequence: Card -> Arrow -> Card (~2.7s total, plays ONCE)
+      const flowObs = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            flowObs.disconnect();
+            let delay = 0;
+            flowNodes.forEach((node) => {
+              const isArrow = node.classList.contains("flow-arrow-item");
+              setTimeout(() => node.classList.add("is-revealed"), delay);
+              delay += isArrow ? 260 : 340;
+            });
+          }
+        },
+        { threshold: 0.30 }
+      );
+      flowObs.observe(flowList);
+    } else {
+      // Vertical flow (< 1200px): observe each step & arrow individually as user scrolls
+      const stepObs = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-revealed");
+              stepObs.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.25 }
+      );
+      flowNodes.forEach((n) => stepObs.observe(n));
+    }
+  }
+
   // Side Feature Tiles: tap-to-reveal for mobile & keyboard Escape
   const tileWraps = Array.from(document.querySelectorAll(".tile-wrap"));
   tileWraps.forEach((wrap) => {

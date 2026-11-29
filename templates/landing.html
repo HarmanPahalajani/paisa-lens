@@ -6,6 +6,7 @@
   <title>Paisa Lens — Personal Bank Statement Analyzer</title>
   <script>
     (() => {
+      document.documentElement.classList.add("js");
       try {
         const saved = localStorage.getItem("paisaLensTheme");
         document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
@@ -194,64 +195,76 @@
 
       <div class="bento-grid">
         <article class="bento-card reveal-item">
-          <div class="bento-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <path d="M14 2v6h6M8 13h8M8 17h5"/>
-            </svg>
+          <div class="bento-head">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6M8 13h8M8 17h5"/>
+              </svg>
+            </div>
+            <h3>Automatic PDF Extraction</h3>
           </div>
-          <h3>Automatic PDF Extraction</h3>
           <p>Parses tabular bank statements, normalizes Indian dates and comma-formatted amounts, merges multi-line narrations, and separates internal self-transfers from real income.</p>
         </article>
 
         <article class="bento-card reveal-item">
-          <div class="bento-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M4 6h16M4 12h10M4 18h14"/>
-            </svg>
+          <div class="bento-head">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M4 6h16M4 12h10M4 18h14"/>
+              </svg>
+            </div>
+            <h3>12-Category Classification</h3>
           </div>
-          <h3>12-Category Classification</h3>
           <p>Automatically tags transactions across Food &amp; Dining, Shopping, Transportation, Utilities, Subscriptions, Investments, and more—with instant inline manual overrides.</p>
         </article>
 
         <article class="bento-card reveal-item">
-          <div class="bento-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M18 20V10M12 20V4M6 20v-6"/>
-            </svg>
+          <div class="bento-head">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M18 20V10M12 20V4M6 20v-6"/>
+              </svg>
+            </div>
+            <h3>Interactive Visual Analytics</h3>
           </div>
-          <h3>Interactive Visual Analytics</h3>
           <p>Explore category doughnut breakdowns, monthly spending bars, daily and weekly trend lines, debit vs. credit comparisons, and top merchant rankings.</p>
         </article>
 
         <article class="bento-card reveal-item">
-          <div class="bento-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-            </svg>
+          <div class="bento-head">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              </svg>
+            </div>
+            <h3>Anomaly &amp; Recurring Detection</h3>
           </div>
-          <h3>Anomaly &amp; Recurring Detection</h3>
           <p>Flags statistical spending outliers using category Z-score and IQR thresholds, and surfaces recurring subscriptions, SIPs, and utility bills automatically.</p>
         </article>
 
         <article class="bento-card reveal-item">
-          <div class="bento-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <circle cx="12" cy="12" r="9"/>
-              <path d="M12 8v4l3 2"/>
-            </svg>
+          <div class="bento-head">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 8v4l3 2"/>
+              </svg>
+            </div>
+            <h3>Gemini AI Financial Guidance</h3>
           </div>
-          <h3>Gemini AI Financial Guidance</h3>
           <p>Receives only anonymized aggregate totals to generate structured observations on high-spend areas, month-over-month shifts, and practical saving targets.</p>
         </article>
 
         <article class="bento-card reveal-item">
-          <div class="bento-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
-            </svg>
+          <div class="bento-head">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+              </svg>
+            </div>
+            <h3>One-Click PDF Report</h3>
           </div>
-          <h3>One-Click PDF Report</h3>
           <p>Export a clean, formatted A4 financial report containing your KPIs, category breakdown chart, monthly cash flow, flagged anomalies, and AI insights.</p>
         </article>
       </div>
@@ -262,33 +275,91 @@
       <h2 class="section-heading">How Paisa Lens works</h2>
       <p class="section-lead">From a raw PDF bank statement to an interactive financial breakdown in five straightforward steps.</p>
 
-      <div class="stepper-grid">
-        <div class="step-card reveal-item">
-          <span class="step-num">1</span>
-          <h3>Upload</h3>
+      <ol id="howItWorksFlow" class="stepper-flow">
+        <li class="step-card flow-step" data-flow-index="0">
+          <div class="step-head">
+            <span class="step-num">1</span>
+            <h3>Upload</h3>
+          </div>
           <p>Drag and drop your text-based bank statement PDF or try the built-in sample statement.</p>
-        </div>
-        <div class="step-card reveal-item">
-          <span class="step-num">2</span>
-          <h3>Extract</h3>
+        </li>
+
+        <li class="flow-arrow-item" data-flow-index="1" aria-hidden="true">
+          <svg class="flow-arrow-svg flow-arrow-h" viewBox="0 0 40 16" fill="none">
+            <line class="flow-arrow-line" x1="2" y1="8" x2="32" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <polyline class="flow-arrow-head" points="27,3 33,8 27,13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="flow-arrow-svg flow-arrow-v" viewBox="0 0 16 36" fill="none">
+            <line class="flow-arrow-line" x1="8" y1="2" x2="8" y2="28" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <polyline class="flow-arrow-head" points="3,23 8,29 13,23" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </li>
+
+        <li class="step-card flow-step" data-flow-index="2">
+          <div class="step-head">
+            <span class="step-num">2</span>
+            <h3>Extract</h3>
+          </div>
           <p>Paisa Lens reads dates, narrations, debits, credits, and balances, then deletes the raw PDF.</p>
-        </div>
-        <div class="step-card reveal-item">
-          <span class="step-num">3</span>
-          <h3>Understand</h3>
+        </li>
+
+        <li class="flow-arrow-item" data-flow-index="3" aria-hidden="true">
+          <svg class="flow-arrow-svg flow-arrow-h" viewBox="0 0 40 16" fill="none">
+            <line class="flow-arrow-line" x1="2" y1="8" x2="32" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <polyline class="flow-arrow-head" points="27,3 33,8 27,13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="flow-arrow-svg flow-arrow-v" viewBox="0 0 16 36" fill="none">
+            <line class="flow-arrow-line" x1="8" y1="2" x2="8" y2="28" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <polyline class="flow-arrow-head" points="3,23 8,29 13,23" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </li>
+
+        <li class="step-card flow-step" data-flow-index="4">
+          <div class="step-head">
+            <span class="step-num">3</span>
+            <h3>Understand</h3>
+          </div>
           <p>Transactions are cleaned, grouped into 12 categories, and separated from internal transfers.</p>
-        </div>
-        <div class="step-card reveal-item">
-          <span class="step-num">4</span>
-          <h3>Visualize</h3>
+        </li>
+
+        <li class="flow-arrow-item" data-flow-index="5" aria-hidden="true">
+          <svg class="flow-arrow-svg flow-arrow-h" viewBox="0 0 40 16" fill="none">
+            <line class="flow-arrow-line" x1="2" y1="8" x2="32" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <polyline class="flow-arrow-head" points="27,3 33,8 27,13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="flow-arrow-svg flow-arrow-v" viewBox="0 0 16 36" fill="none">
+            <line class="flow-arrow-line" x1="8" y1="2" x2="8" y2="28" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <polyline class="flow-arrow-head" points="3,23 8,29 13,23" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </li>
+
+        <li class="step-card flow-step" data-flow-index="6">
+          <div class="step-head">
+            <span class="step-num">4</span>
+            <h3>Visualize</h3>
+          </div>
           <p>Inspect interactive charts, merchant rankings, date filters, and recurring payment trackers.</p>
-        </div>
-        <div class="step-card reveal-item">
-          <span class="step-num">5</span>
-          <h3>Get Guidance</h3>
+        </li>
+
+        <li class="flow-arrow-item" data-flow-index="7" aria-hidden="true">
+          <svg class="flow-arrow-svg flow-arrow-h" viewBox="0 0 40 16" fill="none">
+            <line class="flow-arrow-line" x1="2" y1="8" x2="32" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <polyline class="flow-arrow-head" points="27,3 33,8 27,13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="flow-arrow-svg flow-arrow-v" viewBox="0 0 16 36" fill="none">
+            <line class="flow-arrow-line" x1="8" y1="2" x2="8" y2="28" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <polyline class="flow-arrow-head" points="3,23 8,29 13,23" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </li>
+
+        <li class="step-card flow-step" data-flow-index="8">
+          <div class="step-head">
+            <span class="step-num">5</span>
+            <h3>Get Guidance</h3>
+          </div>
           <p>Review AI-generated observations and export a formatted PDF report for your records.</p>
-        </div>
-      </div>
+        </li>
+      </ol>
     </section>
 
     <!-- Section 3: Why Paisa Lens -->
