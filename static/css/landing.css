@@ -3,9 +3,11 @@
 :root {
   --ease-emil: cubic-bezier(0.23, 1, 0.32, 1);
   --font-display: "Instrument Serif", Georgia, serif;
+  --font-desc: "Manrope", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --cell: 32px;
   --hero-letter: #2457ff;
   --hero-letter-hover: #ff4d6d;
+  --tile-border: rgba(36, 87, 255, 0.22);
 }
 
 html {
@@ -315,9 +317,9 @@ html {
   width: 100%;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) 120px;
+  grid-template-columns: 112px minmax(0, 1fr) 112px;
   align-items: center;
-  gap: 24px;
+  gap: 52px;
   padding-bottom: 44px;
 }
 
@@ -385,22 +387,24 @@ html {
 }
 
 .hero-no-signin {
-  margin: 12px 0 0;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--ink-primary);
-  opacity: 0.85;
+  margin: 14px 0 0;
+  font-family: var(--font-desc);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #4a4b58;
+  -webkit-font-smoothing: antialiased;
   animation: heroEnter 420ms var(--ease-emil) 180ms both;
 }
 
-/* Side Feature Tiles (liquid-glass-js optical surface) */
+/* Side Feature Tiles (defined border, gradient depth, mirrored offsets) */
 .tiles-col {
   position: relative;
   z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28px;
+  gap: 24px;
 }
 
 .tile-wrap {
@@ -412,23 +416,22 @@ html {
 
 .tile-offset-1 { transform: translateX(10px); }
 .tile-offset-2 { transform: translateX(-14px); }
-.tile-offset-3 { transform: translateX(6px); }
+.tile-offset-3 { transform: translateX(10px); }
 .tile-offset-4 { transform: translateX(-10px); }
 .tile-offset-5 { transform: translateX(14px); }
-.tile-offset-6 { transform: translateX(-6px); }
+.tile-offset-6 { transform: translateX(-10px); }
 
 .feature-tile {
-  width: 78px;
-  height: 78px;
-  border-radius: 26px;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  background: rgba(255, 255, 255, 0.62);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
+  width: 88px;
+  height: 88px;
+  border-radius: 28px;
+  border: 1px solid var(--tile-border);
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7ff 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 10px 26px -12px rgba(20, 20, 19, 0.16);
-  color: var(--ink-primary);
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(20, 30, 80, 0.06),
+    0 8px 24px rgba(36, 87, 255, 0.1);
+  color: var(--hero-letter);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -437,7 +440,7 @@ html {
     transform 200ms var(--ease-emil),
     color 180ms var(--ease-emil),
     border-color 180ms var(--ease-emil),
-    background-color 180ms var(--ease-emil);
+    box-shadow 200ms var(--ease-emil);
 }
 
 .tile-offset-2 .feature-tile { animation-delay: -1.4s; }
@@ -450,8 +453,12 @@ html {
 .feature-tile:focus-visible,
 .tile-wrap.is-open .feature-tile {
   color: var(--hero-letter-hover);
-  border-color: var(--hero-letter-hover);
-  transform: translateY(-2px) scale(1.04);
+  border-color: rgba(255, 77, 109, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 2px 4px rgba(20, 30, 80, 0.08),
+    0 12px 28px rgba(255, 77, 109, 0.14);
+  transform: translateY(-3px);
 }
 
 .feature-tile:focus-visible {
@@ -461,14 +468,17 @@ html {
 
 .tile-card {
   position: absolute;
-  left: calc(100% + 12px);
+  left: calc(100% + 14px);
   top: 50%;
-  width: 220px;
+  width: 224px;
   padding: 12px 14px;
   border-radius: 14px;
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-surface);
-  box-shadow: 0 16px 32px -14px rgba(20, 20, 19, 0.18);
+  border: 1px solid var(--tile-border);
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7ff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(20, 30, 80, 0.06),
+    0 10px 26px rgba(36, 87, 255, 0.12);
   text-align: left;
   pointer-events: none;
   opacity: 0;
@@ -481,7 +491,7 @@ html {
 
 .tile-card-right {
   left: auto;
-  right: calc(100% + 12px);
+  right: calc(100% + 14px);
 }
 
 .tile-card strong {
@@ -545,15 +555,18 @@ html {
 .hero-desc {
   margin: 18px 0 0;
   max-width: 60ch;
-  font-size: clamp(1.125rem, 1rem + 0.65vw, 1.4rem);
-  font-weight: 500;
-  line-height: 1.55;
-  color: var(--ink-primary);
+  font-family: var(--font-desc);
+  font-weight: 600;
+  font-size: clamp(1.125rem, 1rem + 0.65vw, 1.38rem);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: #1a1b25;
   text-wrap: balance;
+  -webkit-font-smoothing: antialiased;
   animation: heroEnter 420ms var(--ease-emil) 70ms both;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1200px) {
   .hero-desc {
     max-width: none;
     white-space: nowrap;
@@ -1062,24 +1075,26 @@ html {
 
 @media (max-width: 1023px) {
   .hero-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
     padding-bottom: 24px;
   }
   .hero-center {
+    width: 100%;
     order: 1;
-  }
-  .tiles-col-left {
-    order: 2;
-  }
-  .tiles-col-right {
-    order: 3;
+    margin-bottom: 8px;
   }
   .tiles-col {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px;
+    display: contents;
+  }
+  .tile-wrap {
+    order: 2;
+  }
+  .tile-wrap.is-open,
+  .tile-wrap:focus-within {
+    z-index: 40;
   }
   .tile-offset-1,
   .tile-offset-2,
@@ -1092,7 +1107,7 @@ html {
   .feature-tile {
     width: 52px;
     height: 52px;
-    border-radius: 18px;
+    border-radius: 16px;
     animation: none;
   }
   .tile-card,
@@ -1103,14 +1118,42 @@ html {
     transform: translateX(-50%) scale(0.95);
     width: 210px;
   }
+  .tile-offset-1 .tile-card {
+    left: 0;
+    transform: scale(0.95);
+  }
+  .tile-offset-6 .tile-card {
+    left: auto;
+    right: 0;
+    transform: scale(0.95);
+  }
   .tile-wrap:hover .tile-card,
   .tile-wrap:focus-within .tile-card,
   .tile-wrap.is-open .tile-card {
     transform: translateX(-50%) scale(1);
   }
+  .tile-offset-1:hover .tile-card,
+  .tile-offset-1:focus-within .tile-card,
+  .tile-offset-1.is-open .tile-card,
+  .tile-offset-6:hover .tile-card,
+  .tile-offset-6:focus-within .tile-card,
+  .tile-offset-6.is-open .tile-card {
+    transform: scale(1);
+  }
   .bento-grid,
   .privacy-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .hero-layout {
+    gap: 8px;
+  }
+  .feature-tile {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
   }
 }
 
