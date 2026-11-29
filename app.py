@@ -79,6 +79,7 @@ def create_app(db_path: str | None = None) -> Flask:
 
         uploaded = request.files["file"]
         filename = uploaded.filename or ""
+        password = (request.form.get("password") or "").strip() or None
         file_bytes = uploaded.read()
 
         try:
@@ -92,7 +93,7 @@ def create_app(db_path: str | None = None) -> Flask:
                 tmp.write(file_bytes)
                 tmp_path = tmp.name
 
-            parsed = parse_bank_statement_pdf(tmp_path)
+            parsed = parse_bank_statement_pdf(tmp_path, password=password)
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 422
         except Exception:

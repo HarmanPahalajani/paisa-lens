@@ -1,31 +1,59 @@
-"""PDF bank statement validation and extraction via pdfplumber."""
+"""Universal multi-tier PDF bank statement validation and extraction.
+
+Tier 1: pdfplumber table extraction (bordered, then text-strategy borderless)
+Tier 2: Text line parser (pdfplumber + PyMuPDF selectable text fallback)
+Tier 3: PyMuPDF in-memory PNG rendering + Gemini Vision structured extraction
+"""
 
 from __future__ import annotations
 
+import json
+import os
 import re
 from datetime import datetime
 from typing import Any
 
+import pymupdf
 import pdfplumber
+from google import genai
+from google.genai import types
 
 from backend.categorizer import categorize_transaction, classify_flow, normalize_merchant
 
 MAX_PDF_BYTES = 15 * 1024 * 1024
 
 DATE_PATTERNS = [
-    ("%d/%m/%Y", re.compile(r"^\d{2}/\d{2}/\d{4}$")),
-    ("%d-%m-%Y", re.compile(r"^\d{2}-\d{2}-\d{4}$")),
-    ("%d/%m/%y", re.compile(r"^\d{2}/\d{2}/\d{2}$")),
-    ("%d-%m-%y", re.compile(r"^\d{2}-\d{2}-\d{2}$")),
-    ("%Y-%m-%d", re.compile(r"^\d{4}-\d{2}-\d{2}$")),
+    ("%d/%m/%Y", re.compile(r"^\d{1,2}/\d{1,2}/\d{4}$")),
+    ("%d-%m-%Y", re.compile(r"^\d{1,2}-\d{1,2}-\d{4}$")),
+    ("%d/%m/%y", re.compile(r"^\d{1,2}/\d{1,2}/\d{2}$")),
+    ("%d-%m-%y", re.compile(r"^\d{1,2}-\d{1,2}-\d{2}$")),
+    ("%Y-%m-%d", re.compile(r"^\d{4}-\d{1,2}-\d{1,2}$")),
+    ("%Y/%m/%d", re.compile(r"^\d{4}/\d{1,2}/\d{1,2}$")),
     ("%d %b %Y", re.compile(r"^\d{1,2}\s+[A-Za-z]{3}\s+\d{4}$")),
     ("%d-%b-%Y", re.compile(r"^\d{1,2}-[A-Za-z]{3}-\d{4}$")),
+    ("%d/%b/%Y", re.compile(r"^\d{1,2}/[A-Za-z]{3}/\d{4}$")),
+    ("%d %b %y", re.compile(r"^\d{1,2}\s+[A-Za-z]{3}\s+\d{2}$")),
+    ("%d-%b-%y", re.compile(r"^\d{1,2}-[A-Za-z]{3}-\d{2}$")),
+    ("%d/%b/%y", re.compile(r"^\d{1,2}/[A-Za-z]{3}/\d{2}$")),
     ("%d %B %Y", re.compile(r"^\d{1,2}\s+[A-Za-z]+\s+\d{4}$")),
+    ("%d-%B-%Y", re.compile(r"^\d{1,2}-[A-Za-z]+-\d{4}$")),
+    ("%d %b, %Y", re.compile(r"^\d{1,2}\s+[A-Za-z]{3},\s*\d{4}$")),
+    ("%d %B, %Y", re.compile(r"^\d{1,2}\s+[A-Za-z]+,\s*\d{4}$")),
+    ("%b %d, %Y", re.compile(r"^[A-Za-z]{3}\s+\d{1,2},\s*\d{4}$")),
 ]
 
 INLINE_DATE_RE = re.compile(
-    r"^(\d{2}[/-]\d{2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[\s-][A-Za-z]{3}[\s-]\d{4})\b"
+    r"^("
+    r"\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)?"
+    r"|\d{4}[/-]\d{1,2}[/-]\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)?"
+    r"|\d{1,2}[\s/-][A-Za-z]{3,9}[\s/-]\d{2,4}"
+    r"|\d{1,2}\s+[A-Za-z]{3,9},\s*\d{4}"
+    r"|[A-Za-z]{3}\s+\d{1,2},\s*\d{4}"
+    r")(?=\s|$)",
+    re.IGNORECASE,
 )
+
+TIME_SUFFIX_RE = re.compile(r"\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?$", re.IGNORECASE)
 
 NOISE_LINE_RE = re.compile(
     r"^(opening\s*balance|closing\s*balance|brought\s*forward|carried\s*forward|"
@@ -47,10 +75,12 @@ def validate_pdf_bytes(file_bytes: bytes, filename: str) -> None:
 
 
 def parse_indian_date(raw: str | None) -> str | None:
-    """Normalize common Indian bank statement date formats to ISO YYYY-MM-DD."""
+    """Normalize common Indian & international bank date formats to ISO YYYY-MM-DD."""
     if not raw:
         return None
     cleaned = re.sub(r"\s+", " ", raw.strip())
+    cleaned = TIME_SUFFIX_RE.sub("", cleaned).strip()
+    cleaned = re.sub(r",\s*", ", ", cleaned)
     for fmt, pattern in DATE_PATTERNS:
         if pattern.match(cleaned):
             try:
@@ -60,24 +90,39 @@ def parse_indian_date(raw: str | None) -> str | None:
     return None
 
 
-def parse_amount(raw: str | None) -> float:
-    """Sanitize currency strings (commas, ₹, INR, spaces) into float."""
+def parse_amount_with_sign(raw: str | None) -> tuple[float, str | None]:
+    """Parse amount string into (abs_float, 'debit'|'credit'|None)."""
     if raw is None:
-        return 0.0
+        return 0.0, None
     text = str(raw).strip()
     if not text or text in ("-", "--", "NA", "N/A", "nil", "Nil"):
-        return 0.0
-    text = re.sub(r"[₹$,\s]|INR|Rs\.?|Dr\.?|Cr\.?", "", text, flags=re.IGNORECASE)
-    if not text:
-        return 0.0
+        return 0.0, None
+
+    hint: str | None = None
+    if re.search(r"\bdr\.?$", text, re.I) or text.startswith("-") or (
+        text.startswith("(") and text.endswith(")")
+    ):
+        hint = "debit"
+    elif re.search(r"\bcr\.?$", text, re.I) or text.startswith("+"):
+        hint = "credit"
+
+    cleaned = re.sub(r"[₹$,\s()+\-]|INR|Rs\.?|Dr\.?|Cr\.?", "", text, flags=re.IGNORECASE)
+    if not cleaned:
+        return 0.0, hint
     try:
-        return round(abs(float(text)), 2)
+        return round(abs(float(cleaned)), 2), hint
     except ValueError:
-        return 0.0
+        return 0.0, hint
+
+
+def parse_amount(raw: str | None) -> float:
+    """Sanitize currency strings (commas, ₹, INR, spaces) into float."""
+    val, _ = parse_amount_with_sign(raw)
+    return val
 
 
 def _map_headers(header_row: list[str | None]) -> dict[str, int] | None:
-    """Map table header cells to canonical field indices."""
+    """Map table header cells to canonical field indices (supports Dr/Cr and single Amount)."""
     mapping: dict[str, int] = {}
     for idx, cell in enumerate(header_row):
         label = re.sub(r"\s+", " ", (cell or "").strip().lower())
@@ -91,14 +136,19 @@ def _map_headers(header_row: list[str | None]) -> dict[str, int] | None:
             mapping["description"] = idx
         elif any(k in label for k in ("ref", "chq", "cheque", "utr", "instrument")):
             mapping["reference_no"] = idx
-        elif any(k in label for k in ("debit", "withdrawal", "dr")):
+        elif re.search(r"\b(dr\s*/\s*cr|cr\s*/\s*dr|type|txn\s*type|d/c)\b", label):
+            mapping["dr_cr"] = idx
+        elif any(k in label for k in ("debit", "withdrawal")) or re.fullmatch(r"dr\.?(?:\s*amt)?", label):
             mapping["debit"] = idx
-        elif any(k in label for k in ("credit", "deposit", "cr")):
+        elif any(k in label for k in ("credit", "deposit")) or re.fullmatch(r"cr\.?(?:\s*amt)?", label):
             mapping["credit"] = idx
+        elif any(k in label for k in ("amount", "txn amt", "amt")) and "balance" not in label:
+            mapping["amount"] = idx
         elif "balance" in label:
             mapping["balance"] = idx
 
-    if "date" in mapping and "description" in mapping and ("debit" in mapping or "credit" in mapping):
+    has_money = "debit" in mapping or "credit" in mapping or "amount" in mapping
+    if "date" in mapping and "description" in mapping and has_money:
         return mapping
     return None
 
@@ -108,7 +158,43 @@ def _clean_description(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
 
 
-def _extract_from_tables(pdf: pdfplumber.PDF) -> tuple[list[dict[str, Any]], float | None, float | None]:
+def _resolve_debit_credit(
+    raw_debit: str,
+    raw_credit: str,
+    raw_amount: str,
+    raw_drcr: str,
+    desc: str,
+) -> tuple[float, float]:
+    """Resolve (debit, credit) from either separate columns or single Amount + Dr/Cr."""
+    debit, d_hint = parse_amount_with_sign(raw_debit)
+    credit, c_hint = parse_amount_with_sign(raw_credit)
+    if debit > 0 or credit > 0:
+        if d_hint == "credit" and debit > 0 and credit == 0:
+            return 0.0, debit
+        if c_hint == "debit" and credit > 0 and debit == 0:
+            return credit, 0.0
+        return debit, credit
+
+    amt, a_hint = parse_amount_with_sign(raw_amount)
+    if amt <= 0:
+        return 0.0, 0.0
+
+    flag = raw_drcr.strip().lower()
+    if flag in ("cr", "cr.", "credit", "c", "deposit") or a_hint == "credit":
+        return 0.0, amt
+    if flag in ("dr", "dr.", "debit", "d", "withdrawal") or a_hint == "debit":
+        return amt, 0.0
+
+    # Infer from description if type column wasn't explicit
+    if re.search(r"\b(cr|credit|salary|refund|deposit|interest\s*cr)\b", desc, re.I):
+        return 0.0, amt
+    return amt, 0.0
+
+
+def _extract_from_tables(
+    pdf: pdfplumber.PDF,
+    table_settings: dict[str, Any] | None = None,
+) -> tuple[list[dict[str, Any]], float | None, float | None]:
     """Extract transactions from tabular PDF pages, merging multi-line descriptions."""
     records: list[dict[str, Any]] = []
     opening_balance: float | None = None
@@ -116,7 +202,11 @@ def _extract_from_tables(pdf: pdfplumber.PDF) -> tuple[list[dict[str, Any]], flo
     active_map: dict[str, int] | None = None
 
     for page in pdf.pages:
-        tables = page.extract_tables() or []
+        tables = (
+            page.extract_tables(table_settings=table_settings)
+            if table_settings
+            else page.extract_tables()
+        ) or []
         for table in tables:
             for row in table:
                 if not row or all(not (c or "").strip() for c in row):
@@ -140,6 +230,8 @@ def _extract_from_tables(pdf: pdfplumber.PDF) -> tuple[list[dict[str, Any]], flo
                 raw_desc = cell("description")
                 raw_debit = cell("debit")
                 raw_credit = cell("credit")
+                raw_amount = cell("amount")
+                raw_drcr = cell("dr_cr")
                 raw_balance = cell("balance")
                 raw_ref = cell("reference_no")
 
@@ -154,8 +246,9 @@ def _extract_from_tables(pdf: pdfplumber.PDF) -> tuple[list[dict[str, Any]], flo
 
                 iso_date = parse_indian_date(raw_date)
                 if iso_date:
-                    debit = parse_amount(raw_debit)
-                    credit = parse_amount(raw_credit)
+                    debit, credit = _resolve_debit_credit(
+                        raw_debit, raw_credit, raw_amount, raw_drcr, raw_desc
+                    )
                     balance = parse_amount(raw_balance) if raw_balance else None
                     if debit == 0.0 and credit == 0.0:
                         continue
@@ -169,8 +262,7 @@ def _extract_from_tables(pdf: pdfplumber.PDF) -> tuple[list[dict[str, Any]], flo
                             "balance": balance,
                         }
                     )
-                elif records and raw_desc and not raw_debit and not raw_credit:
-                    # Continuation line of previous transaction narration
+                elif records and raw_desc and not raw_debit and not raw_credit and not raw_amount:
                     records[-1]["description"] = _clean_description(
                         f"{records[-1]['description']} {raw_desc}"
                     )
@@ -178,60 +270,253 @@ def _extract_from_tables(pdf: pdfplumber.PDF) -> tuple[list[dict[str, Any]], flo
     return records, opening_balance, closing_balance
 
 
-def _extract_from_text_fallback(pdf: pdfplumber.PDF) -> list[dict[str, Any]]:
-    """Fallback line parser for text-based statements without explicit table borders."""
+def _extract_from_text_lines(lines: list[str]) -> list[dict[str, Any]]:
+    """Parse raw text lines supporting multi-line narrations and single-amount + Dr/Cr lines."""
     records: list[dict[str, Any]] = []
-    amount_token_re = re.compile(r"(?:\d{1,3}(?:,\d{2,3})*|\d+)\.\d{2}")
+    amount_token_re = re.compile(
+        r"[+-]?\s*(?:₹|INR|Rs\.?)?\s*(?:\d{1,3}(?:,\d{2,3})*|\d+)\.\d{2}(?:\s*(?:Dr|Cr)\.?)?",
+        re.IGNORECASE,
+    )
+    pending_date: str | None = None
+    pending_desc: str = ""
 
-    for page in pdf.pages:
-        text = page.extract_text() or ""
-        for line in text.splitlines():
-            stripped = line.strip()
-            if not stripped or NOISE_LINE_RE.match(stripped):
-                continue
-            date_match = INLINE_DATE_RE.match(stripped)
-            if date_match:
-                iso_date = parse_indian_date(date_match.group(1))
-                rest = stripped[date_match.end():].strip()
-                amounts = amount_token_re.findall(rest)
-                if iso_date and len(amounts) >= 2:
-                    # Assume last is balance, second-last is amount (check Dr/Cr hint)
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or NOISE_LINE_RE.match(stripped):
+            continue
+
+        date_match = INLINE_DATE_RE.match(stripped)
+        if date_match:
+            iso_date = parse_indian_date(date_match.group(1))
+            rest = stripped[date_match.end():].strip()
+            amounts = amount_token_re.findall(rest)
+
+            if iso_date and len(amounts) >= 1:
+                pending_date = None
+                pending_desc = ""
+                if len(amounts) >= 2:
                     balance = parse_amount(amounts[-1])
-                    amt = parse_amount(amounts[-2])
+                    amt, hint = parse_amount_with_sign(amounts[-2])
                     first_amt_pos = rest.find(amounts[-2])
-                    desc = _clean_description(rest[:first_amt_pos])
-                    is_credit = bool(re.search(r"\b(cr|credit|salary|refund|deposit)\b", rest, re.I))
+                else:
+                    balance = None
+                    amt, hint = parse_amount_with_sign(amounts[-1])
+                    first_amt_pos = rest.find(amounts[-1])
+
+                desc = _clean_description(rest[:first_amt_pos])
+                if hint == "credit" or (
+                    hint is None and re.search(r"\b(cr|credit|salary|refund|deposit)\b", rest, re.I)
+                ):
+                    debit, credit = 0.0, amt
+                else:
+                    debit, credit = amt, 0.0
+
+                if debit > 0 or credit > 0:
                     records.append(
                         {
                             "txn_date": iso_date,
                             "description": desc or "Bank Transaction",
                             "reference_no": None,
-                            "debit": 0.0 if is_credit else amt,
-                            "credit": amt if is_credit else 0.0,
+                            "debit": debit,
+                            "credit": credit,
                             "balance": balance,
                         }
                     )
-            elif records and not amount_token_re.search(stripped):
-                records[-1]["description"] = _clean_description(
-                    f"{records[-1]['description']} {stripped}"
-                )
+            elif iso_date:
+                # Date + description on this line, amounts may be on the next line
+                pending_date = iso_date
+                pending_desc = rest
+        elif pending_date:
+            amounts = amount_token_re.findall(stripped)
+            if amounts:
+                if len(amounts) >= 2:
+                    balance = parse_amount(amounts[-1])
+                    amt, hint = parse_amount_with_sign(amounts[-2])
+                    first_amt_pos = stripped.find(amounts[-2])
+                else:
+                    balance = None
+                    amt, hint = parse_amount_with_sign(amounts[-1])
+                    first_amt_pos = stripped.find(amounts[-1])
+
+                full_desc = _clean_description(f"{pending_desc} {stripped[:first_amt_pos]}")
+                if hint == "credit" or (
+                    hint is None and re.search(r"\b(cr|credit|salary|refund|deposit)\b", f"{full_desc} {stripped}", re.I)
+                ):
+                    debit, credit = 0.0, amt
+                else:
+                    debit, credit = amt, 0.0
+
+                if debit > 0 or credit > 0:
+                    records.append(
+                        {
+                            "txn_date": pending_date,
+                            "description": full_desc or "Bank Transaction",
+                            "reference_no": None,
+                            "debit": debit,
+                            "credit": credit,
+                            "balance": balance,
+                        }
+                    )
+                pending_date = None
+                pending_desc = ""
+            else:
+                pending_desc = _clean_description(f"{pending_desc} {stripped}")
+        elif records and not amount_token_re.search(stripped):
+            records[-1]["description"] = _clean_description(
+                f"{records[-1]['description']} {stripped}"
+            )
 
     return records
 
 
-def parse_bank_statement_pdf(file_path: str) -> dict[str, Any]:
-    """Parse an Indian bank statement PDF into normalized, categorized transactions."""
-    with pdfplumber.open(file_path) as pdf:
-        if not pdf.pages:
+def _extract_with_gemini_vision(
+    doc: pymupdf.Document,
+) -> tuple[list[dict[str, Any]], float | None, float | None]:
+    """Render PDF pages in memory with PyMuPDF and extract transactions via Gemini Vision."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        has_text = any((page.get_text("text") or "").strip() for page in doc)
+        if has_text:
+            raise ValueError(
+                "Could not recognize this PDF's statement layout, and GEMINI_API_KEY is not configured for AI layout extraction."
+            )
+        raise ValueError(
+            "This appears to be a scanned or image-only PDF. Configure GEMINI_API_KEY to enable AI Vision extraction."
+        )
+
+    client = genai.Client(api_key=api_key)
+    records: list[dict[str, Any]] = []
+    opening_balance: float | None = None
+    closing_balance: float | None = None
+
+    batch_size = 3
+    matrix = pymupdf.Matrix(150 / 72, 150 / 72)
+
+    prompt = (
+        "Extract every bank transaction from these bank statement page images. "
+        "Return a JSON object with exact keys: "
+        "opening_balance (number or null), closing_balance (number or null), and "
+        "transactions (array of objects with txn_date in YYYY-MM-DD, description string, "
+        "reference_no string or null, debit number >= 0, credit number >= 0, balance number or null). "
+        "Ignore page headers, footers, and summary totals."
+    )
+
+    for start in range(0, len(doc), batch_size):
+        parts: list[Any] = [prompt]
+        for page_idx in range(start, min(start + batch_size, len(doc))):
+            pix = doc[page_idx].get_pixmap(matrix=matrix, alpha=False)
+            parts.append(types.Part.from_bytes(data=pix.tobytes("png"), mime_type="image/png"))
+
+        response = None
+        last_exc: Exception | None = None
+        for model_name in ("gemini-3.5-flash", "gemini-3.5-flash-lite"):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=parts,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.1,
+                    ),
+                )
+                break
+            except Exception as exc:
+                last_exc = exc
+
+        if response is None:
+            raise ValueError(
+                f"AI Vision extraction failed ({str(last_exc)[:120]})."
+            )
+
+        parsed = json.loads((response.text or "{}").strip())
+        if opening_balance is None and parsed.get("opening_balance") is not None:
+            opening_balance = parse_amount(str(parsed["opening_balance"]))
+        if parsed.get("closing_balance") is not None:
+            closing_balance = parse_amount(str(parsed["closing_balance"]))
+
+        for item in parsed.get("transactions") or []:
+            iso_date = parse_indian_date(str(item.get("txn_date") or ""))
+            if not iso_date:
+                continue
+            debit = parse_amount(str(item.get("debit") or 0))
+            credit = parse_amount(str(item.get("credit") or 0))
+            if debit == 0.0 and credit == 0.0:
+                continue
+            bal_raw = item.get("balance")
+            balance = parse_amount(str(bal_raw)) if bal_raw is not None else None
+            records.append(
+                {
+                    "txn_date": iso_date,
+                    "description": _clean_description(str(item.get("description") or "Bank Transaction")),
+                    "reference_no": _clean_description(str(item.get("reference_no") or "")) or None,
+                    "debit": debit,
+                    "credit": credit,
+                    "balance": balance,
+                }
+            )
+
+    return records, opening_balance, closing_balance
+
+
+def parse_bank_statement_pdf(file_path: str, password: str | None = None) -> dict[str, Any]:
+    """Parse any bank statement PDF into normalized, categorized transactions."""
+    doc = pymupdf.open(file_path)
+    try:
+        if len(doc) == 0:
             raise ValueError("PDF contains no readable pages.")
 
-        records, opening_balance, closing_balance = _extract_from_tables(pdf)
+        if doc.is_encrypted:
+            if not doc.authenticate(password or ""):
+                raise ValueError(
+                    "This PDF is password-protected. Please provide the correct PDF password."
+                )
+
+        records: list[dict[str, Any]] = []
+        opening_balance: float | None = None
+        closing_balance: float | None = None
+
+        with pdfplumber.open(file_path, password=password) as pdf:
+            if not pdf.pages:
+                raise ValueError("PDF contains no readable pages.")
+
+            # Tier 1a: bordered table extraction
+            records, opening_balance, closing_balance = _extract_from_tables(pdf)
+
+            # Tier 1b: borderless text-strategy table extraction
+            if not records:
+                records, opening_balance, closing_balance = _extract_from_tables(
+                    pdf,
+                    table_settings={
+                        "vertical_strategy": "text",
+                        "horizontal_strategy": "text",
+                        "snap_tolerance": 4,
+                        "join_tolerance": 4,
+                    },
+                )
+
+            # Tier 2a: pdfplumber text line fallback
+            if not records:
+                lines: list[str] = []
+                for page in pdf.pages:
+                    lines.extend((page.extract_text() or "").splitlines())
+                records = _extract_from_text_lines(lines)
+
+        # Tier 2b: PyMuPDF text extraction fallback
         if not records:
-            records = _extract_from_text_fallback(pdf)
+            fitz_lines: list[str] = []
+            for page in doc:
+                fitz_lines.extend((page.get_text("text") or "").splitlines())
+            records = _extract_from_text_lines(fitz_lines)
+
+        # Tier 3: PyMuPDF page render + Gemini Vision fallback for scanned/unrecognized PDFs
+        if not records:
+            records, opening_balance, closing_balance = _extract_with_gemini_vision(doc)
+    finally:
+        doc.close()
 
     if not records:
         raise ValueError(
-            "No extractable transactions found. Scanned or image-only PDFs are not supported."
+            "No transactions could be extracted from this PDF. Please verify it is a valid bank statement."
         )
 
     enriched: list[dict[str, Any]] = []
