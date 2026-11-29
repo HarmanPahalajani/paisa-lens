@@ -56,8 +56,14 @@ INLINE_DATE_RE = re.compile(
 TIME_SUFFIX_RE = re.compile(r"\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?$", re.IGNORECASE)
 
 NOISE_LINE_RE = re.compile(
-    r"^(opening\s*balance|closing\s*balance|brought\s*forward|carried\s*forward|"
-    r"total|statement\s*summary|page\s*\d+|generated\s*on|end\s*of\s*statement)",
+    r"^(opening\s*balance|closing\s*balance|balance\s*forward|brought\s*forward|carried\s*forward|"
+    r"total|statement\s*summary|page\s*\d+|generated\s*on|end\s*of\s*statement|"
+    r"reward\s*points\s*statement|scheme\s+opening\s+points)",
+    re.IGNORECASE,
+)
+
+STOP_SECTION_RE = re.compile(
+    r"^(reward\s*points\s*statement|important\s*information|end\s*of\s*statement)",
     re.IGNORECASE,
 )
 
@@ -270,8 +276,8 @@ def _extract_from_tables(
     return records, opening_balance, closing_balance
 
 
-def _extract_from_text_lines(lines: list[str]) -> list[dict[str, Any]]:
-    """Parse raw text lines supporting multi-line narrations and single-amount + Dr/Cr lines."""
+def _extract_from_text_lines(lines: list[str]) -> tuple[list[dict[str, Any]], float | None]:
+    """Parse raw text lines supporting grouped same-day txns, multi-line narrations, and running balance sign check."""
     records: list[dict[str, Any]] = []
     amount_token_re = re.compile(
         r"[+-]?\s*(?:₹|INR|Rs\.?)?\s*(?:\d{1,3}(?:,\d{2,3})*|\d+)\.\d{2}(?:\s*(?:Dr|Cr)\.?)?",
@@ -279,18 +285,71 @@ def _extract_from_text_lines(lines: list[str]) -> list[dict[str, Any]]:
     )
     pending_date: str | None = None
     pending_desc: str = ""
+    last_date: str | None = None
+    prev_balance: float | None = None
+    opening_balance: float | None = None
+
+    def _classify_by_balance_or_hint(
+        amt: float,
+        bal: float | None,
+        hint: str | None,
+        text_context: str,
+    ) -> tuple[float, float]:
+        nonlocal prev_balance
+        if prev_balance is not None and bal is not None:
+            if abs((prev_balance + amt) - bal) < 0.05:
+                prev_balance = bal
+                return 0.0, amt
+            if abs((prev_balance - amt) - bal) < 0.05:
+                prev_balance = bal
+                return amt, 0.0
+        if bal is not None:
+            prev_balance = bal
+        if hint == "credit" or (
+            hint is None and re.search(r"\b(cr|credit|cradj|salary|refund|deposit|interest)\b", text_context, re.I)
+        ):
+            return 0.0, amt
+        return amt, 0.0
 
     for line in lines:
         stripped = line.strip()
-        if not stripped or NOISE_LINE_RE.match(stripped):
+        if not stripped:
+            continue
+        if STOP_SECTION_RE.match(stripped):
+            break
+
+        # Handle BALANCE FORWARD / OPENING BALANCE lines (capture balance, skip as txn)
+        if re.search(r"\b(balance\s*forward|opening\s*balance|brought\s*forward)\b", stripped, re.I):
+            amts = amount_token_re.findall(stripped)
+            if amts:
+                bal_val = parse_amount(amts[-1])
+                if opening_balance is None:
+                    opening_balance = bal_val
+                prev_balance = bal_val
+            date_m = INLINE_DATE_RE.match(stripped)
+            if date_m:
+                last_date = parse_indian_date(date_m.group(1)) or last_date
+            pending_date = None
+            pending_desc = ""
+            continue
+
+        if NOISE_LINE_RE.match(stripped) or re.match(
+            r"^(?:Value\s+)?Date\s+Description\b", stripped, re.I
+        ):
             continue
 
         date_match = INLINE_DATE_RE.match(stripped)
         if date_match:
             iso_date = parse_indian_date(date_match.group(1))
+            if iso_date:
+                last_date = iso_date
             rest = stripped[date_match.end():].strip()
-            amounts = amount_token_re.findall(rest)
+            # Strip optional second date (Value Date) at start of rest
+            val_date_m = INLINE_DATE_RE.match(rest)
+            if val_date_m:
+                rest = rest[val_date_m.end():].strip()
 
+            amounts = amount_token_re.findall(rest)
             if iso_date and len(amounts) >= 1:
                 pending_date = None
                 pending_desc = ""
@@ -304,13 +363,7 @@ def _extract_from_text_lines(lines: list[str]) -> list[dict[str, Any]]:
                     first_amt_pos = rest.find(amounts[-1])
 
                 desc = _clean_description(rest[:first_amt_pos])
-                if hint == "credit" or (
-                    hint is None and re.search(r"\b(cr|credit|salary|refund|deposit)\b", rest, re.I)
-                ):
-                    debit, credit = 0.0, amt
-                else:
-                    debit, credit = amt, 0.0
-
+                debit, credit = _classify_by_balance_or_hint(amt, balance, hint, rest)
                 if debit > 0 or credit > 0:
                     records.append(
                         {
@@ -323,7 +376,6 @@ def _extract_from_text_lines(lines: list[str]) -> list[dict[str, Any]]:
                         }
                     )
             elif iso_date:
-                # Date + description on this line, amounts may be on the next line
                 pending_date = iso_date
                 pending_desc = rest
         elif pending_date:
@@ -339,13 +391,7 @@ def _extract_from_text_lines(lines: list[str]) -> list[dict[str, Any]]:
                     first_amt_pos = stripped.find(amounts[-1])
 
                 full_desc = _clean_description(f"{pending_desc} {stripped[:first_amt_pos]}")
-                if hint == "credit" or (
-                    hint is None and re.search(r"\b(cr|credit|salary|refund|deposit)\b", f"{full_desc} {stripped}", re.I)
-                ):
-                    debit, credit = 0.0, amt
-                else:
-                    debit, credit = amt, 0.0
-
+                debit, credit = _classify_by_balance_or_hint(amt, balance, hint, f"{full_desc} {stripped}")
                 if debit > 0 or credit > 0:
                     records.append(
                         {
@@ -361,12 +407,33 @@ def _extract_from_text_lines(lines: list[str]) -> list[dict[str, Any]]:
                 pending_desc = ""
             else:
                 pending_desc = _clean_description(f"{pending_desc} {stripped}")
-        elif records and not amount_token_re.search(stripped):
-            records[-1]["description"] = _clean_description(
-                f"{records[-1]['description']} {stripped}"
-            )
+        else:
+            # Same-day grouped transaction without repeated leading date (must have amount + balance)
+            amounts = amount_token_re.findall(stripped)
+            if last_date and len(amounts) >= 2:
+                balance = parse_amount(amounts[-1])
+                amt, hint = parse_amount_with_sign(amounts[-2])
+                first_amt_pos = stripped.find(amounts[-2])
+                desc = _clean_description(stripped[:first_amt_pos])
+                debit, credit = _classify_by_balance_or_hint(amt, balance, hint, stripped)
+                if desc and (debit > 0 or credit > 0):
+                    records.append(
+                        {
+                            "txn_date": last_date,
+                            "description": desc,
+                            "reference_no": None,
+                            "debit": debit,
+                            "credit": credit,
+                            "balance": balance,
+                        }
+                    )
+                    continue
+            if records and not amount_token_re.search(stripped):
+                records[-1]["description"] = _clean_description(
+                    f"{records[-1]['description']} {stripped}"
+                )
 
-    return records
+    return records, opening_balance
 
 
 def _extract_with_gemini_vision(
@@ -499,14 +566,14 @@ def parse_bank_statement_pdf(file_path: str, password: str | None = None) -> dic
                 lines: list[str] = []
                 for page in pdf.pages:
                     lines.extend((page.extract_text() or "").splitlines())
-                records = _extract_from_text_lines(lines)
+                records, opening_balance = _extract_from_text_lines(lines)
 
         # Tier 2b: PyMuPDF text extraction fallback
         if not records:
             fitz_lines: list[str] = []
             for page in doc:
                 fitz_lines.extend((page.get_text("text") or "").splitlines())
-            records = _extract_from_text_lines(fitz_lines)
+            records, opening_balance = _extract_from_text_lines(fitz_lines)
 
         # Tier 3: PyMuPDF page render + Gemini Vision fallback for scanned/unrecognized PDFs
         if not records:
