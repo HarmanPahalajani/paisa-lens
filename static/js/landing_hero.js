@@ -38,6 +38,24 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
     revealItems.forEach((el) => el.classList.add("is-visible"));
   }
 
+  // Side Feature Tiles: tap-to-reveal for mobile & keyboard Escape
+  const tileWraps = Array.from(document.querySelectorAll(".tile-wrap"));
+  tileWraps.forEach((wrap) => {
+    const btn = wrap.querySelector(".feature-tile");
+    if (!btn) return;
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = !wrap.classList.contains("is-open");
+      tileWraps.forEach((w) => w.classList.remove("is-open"));
+      if (willOpen) wrap.classList.add("is-open");
+    });
+  });
+  document.addEventListener("click", () => {
+    tileWraps.forEach((w) => w.classList.remove("is-open"));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") tileWraps.forEach((w) => w.classList.remove("is-open"));
+  });
   const hero = document.getElementById("heroSection");
   const bgCanvas = document.getElementById("heroBgCanvas");
   const stage = document.getElementById("hero3DStage");
@@ -121,23 +139,19 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
   function getThemeConfig() {
     const cs = getComputedStyle(document.documentElement);
     const isDark = document.documentElement.dataset.theme === "dark";
-    const restHex = cs.getPropertyValue("--hero-letter").trim() || (isDark ? "#8b6eff" : "#6d4aff");
-    const hoverHex = cs.getPropertyValue("--hero-letter-hover").trim() || (isDark ? "#ff5585" : "#ff3d71");
+    const restHex = cs.getPropertyValue("--hero-letter").trim() || (isDark ? "#22d3ee" : "#2457ff");
+    const hoverHex = cs.getPropertyValue("--hero-letter-hover").trim() || (isDark ? "#ff4fa3" : "#ff4d6d");
 
     return {
       isDark,
       restColor: new THREE.Color(restHex),
       hoverColor: new THREE.Color(hoverHex),
-      // Tinted emissive in a darker shade of the same hue so sides never look black/muddy
-      restEmissive: new THREE.Color(isDark ? 0x4c2bd9 : 0x2d1b8f),
-      hoverEmissive: new THREE.Color(isDark ? 0xbe185d : 0x881337),
-      emissiveIntensity: isDark ? 0.44 : 0.28,
-      shadowOpacity: isDark ? 0.22 : 0.52,
+      // Darker shade of the same hue, never black
+      restEmissive: new THREE.Color(isDark ? 0x085a68 : 0x0b2580),
+      hoverEmissive: new THREE.Color(isDark ? 0x8c1350 : 0x8c122d),
+      emissiveIntensity: isDark ? 0.42 : 0.30,
+      shadowOpacity: isDark ? 0.20 : 0.48,
       gridLine: isDark ? "rgba(242, 240, 234, 0.07)" : "rgba(20, 20, 19, 0.07)",
-      cellFill: isDark ? "rgba(139, 110, 255, 0.14)" : "rgba(109, 74, 255, 0.09)",
-      lineStroke: isDark ? "rgba(139, 110, 255, 0.92)" : "rgba(109, 74, 255, 0.85)",
-      areaTop: isDark ? "rgba(139, 110, 255, 0.34)" : "rgba(109, 74, 255, 0.24)",
-      areaBottom: isDark ? "rgba(139, 110, 255, 0.0)" : "rgba(109, 74, 255, 0.0)",
     };
   }
 
@@ -310,16 +324,28 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
     if (reducedMotion) drawBgGraph(0);
   }
 
+  function drawRoundedTopBar(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w * 0.5, h);
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+  }
+
   function drawBgGraph(t) {
     if (!bgCtx || bgWidth === 0 || bgHeight === 0) return;
     const ctx = bgCtx;
     ctx.clearRect(0, 0, bgWidth, bgHeight);
 
     const numCols = colHeights.length;
-    const maxGraphH = bgHeight * 0.36; // Stays strictly in bottom 36% behind text
-    const baseRestingH = bgHeight * 0.075;
+    const maxBarH = Math.floor((bgHeight * 0.35) / cellPx) * cellPx; // Bottom 35% max, snapped to grid
+    const baseRestingH = cellPx * 2;
 
-    // Determine horizontal focus (cursor on desktop, slow drifting wave on touch)
+    // Determine horizontal focus (cursor on desktop, slow rolling wave on touch)
     let focusX = -9999;
     let focusStrength = 0;
     if (!reducedMotion) {
@@ -329,57 +355,17 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
       } else if (!finePointer) {
         if (pointer.touchActive) {
           focusX = pointer.touchScreenX;
-          focusStrength = 0.88;
+          focusStrength = 0.9;
         } else {
-          // Gentle automatic drifting wave on touch devices
-          focusX = bgWidth * (0.5 + 0.36 * Math.sin(t * 0.42));
-          focusStrength = 0.72;
+          focusX = bgWidth * (0.5 + 0.38 * Math.sin(t * 0.38));
+          focusStrength = 0.68;
         }
       }
     }
 
     const sigma = Math.max(cellPx * 3.5, bgWidth * 0.14);
-    const points = [];
 
-    for (let i = 0; i < numCols; i++) {
-      const colCenter = (i + 0.5) * cellPx;
-      const idleRipple = reducedMotion
-        ? 0
-        : Math.sin(t * 0.9 + i * 0.45) * (cellPx * 0.28) +
-          Math.cos(t * 0.55 - i * 0.28) * (cellPx * 0.16);
-
-      let gaussianLift = 0;
-      if (focusStrength > 0) {
-        const dx = colCenter - focusX;
-        gaussianLift =
-          Math.exp(-(dx * dx) / (2 * sigma * sigma)) *
-          (maxGraphH - baseRestingH) *
-          focusStrength;
-      }
-
-      const targetH = Math.min(maxGraphH, Math.max(cellPx * 0.8, baseRestingH + idleRipple + gaussianLift));
-      if (reducedMotion) {
-        colHeights[i] = targetH;
-      } else {
-        colHeights[i] += (targetH - colHeights[i]) * 0.10;
-      }
-      points.push({ x: colCenter, y: bgHeight - colHeights[i] });
-    }
-
-    // 1. Highlight grid cells under the curve with a subtle purple tint
-    ctx.fillStyle = themeCfg.cellFill;
-    for (let i = 0; i < numCols; i++) {
-      const colX = i * cellPx;
-      const topY = bgHeight - colHeights[i];
-      const startRowY = Math.floor(topY / cellPx) * cellPx;
-      for (let ry = startRowY; ry < bgHeight; ry += cellPx) {
-        if (ry + cellPx * 0.35 >= topY) {
-          ctx.fillRect(colX + 0.5, ry + 0.5, cellPx - 1, cellPx - 1);
-        }
-      }
-    }
-
-    // 2. Crisp 1px --cell grid lines
+    // 1. Crisp 1px --cell grid lines
     ctx.strokeStyle = themeCfg.gridLine;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -395,42 +381,61 @@ import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
     }
     ctx.stroke();
 
-    // 3. Smooth Catmull-Rom spline curve + soft area fill beneath
-    if (points.length >= 2) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(0, points[0].y);
-      for (let i = 0; i < points.length - 1; i++) {
-        const p0 = points[Math.max(0, i - 1)];
-        const p1 = points[i];
-        const p2 = points[i + 1];
-        const p3 = points[Math.min(points.length - 1, i + 2)];
+    // 2. Vertical bar graph: each bar is 1 --cell wide, snaps to whole grid cells, smoothly interpolated
+    const gap = 2;
+    const barW = Math.max(6, cellPx - gap);
 
-        const cp1x = p1.x + (p2.x - p0.x) / 6;
-        const cp1y = p1.y + (p2.y - p0.y) / 6;
-        const cp2x = p2.x - (p3.x - p1.x) / 6;
-        const cp2y = p2.y - (p3.y - p1.y) / 6;
-        ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+    for (let i = 0; i < numCols; i++) {
+      const colX = i * cellPx + gap * 0.5;
+      const colCenter = (i + 0.5) * cellPx;
+
+      const idleWave = reducedMotion
+        ? 0
+        : Math.sin(t * 0.85 + i * 0.45) * (cellPx * 0.45);
+
+      let prox = 0;
+      let gaussianLift = 0;
+      if (focusStrength > 0) {
+        const dx = colCenter - focusX;
+        prox = Math.exp(-(dx * dx) / (2 * sigma * sigma)) * focusStrength;
+        gaussianLift = prox * (maxBarH - baseRestingH);
       }
 
-      // Stroke the spline
-      ctx.strokeStyle = themeCfg.lineStroke;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      // Snap target height to whole --cell multiples
+      const rawTarget = Math.min(maxBarH, Math.max(cellPx, baseRestingH + idleWave + gaussianLift));
+      const snappedTarget = Math.max(cellPx, Math.round(rawTarget / cellPx) * cellPx);
 
-      // Soft area fill beneath the spline
-      ctx.lineTo(bgWidth, bgHeight);
-      ctx.lineTo(0, bgHeight);
-      ctx.closePath();
-      const areaGrad = ctx.createLinearGradient(0, bgHeight - maxGraphH, 0, bgHeight);
-      areaGrad.addColorStop(0, themeCfg.areaTop);
-      areaGrad.addColorStop(1, themeCfg.areaBottom);
-      ctx.fillStyle = areaGrad;
+      if (reducedMotion) {
+        colHeights[i] = snappedTarget;
+      } else {
+        colHeights[i] += (snappedTarget - colHeights[i]) * 0.10;
+      }
+
+      const h = colHeights[i];
+      const topY = bgHeight - h;
+
+      // Blend subtly from --hero-letter toward --hero-letter-hover near cursor
+      const barCol = themeCfg.restColor.clone().lerp(themeCfg.hoverColor, prox * 0.35);
+      const r = Math.round(barCol.r * 255);
+      const g = Math.round(barCol.g * 255);
+      const b = Math.round(barCol.b * 255);
+
+      const grad = ctx.createLinearGradient(0, topY, 0, bgHeight);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${themeCfg.isDark ? 0.78 : 0.70})`);
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.04)`);
+
+      ctx.save();
+      if (themeCfg.isDark) {
+        ctx.shadowColor = `rgba(${r}, ${g}, ${b}, 0.45)`;
+        ctx.shadowBlur = 10;
+      }
+      ctx.fillStyle = grad;
+      drawRoundedTopBar(ctx, colX, topY, barW, h, 4);
       ctx.fill();
       ctx.restore();
     }
 
-    // 4. Horizontal fade mask at left and right edges (transparent at edges, visible in center)
+    // 3. Horizontal fade mask at left and right ends
     ctx.save();
     ctx.globalCompositeOperation = "destination-in";
     const hMask = ctx.createLinearGradient(0, 0, bgWidth, 0);

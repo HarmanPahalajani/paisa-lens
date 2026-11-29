@@ -31,6 +31,7 @@
     }
   </script>
   <script src="/static/js/theme.js" defer></script>
+  <script src="/static/js/venom_button.js" defer></script>
   <script type="module" src="/static/js/landing_hero.js"></script>
 </head>
 <body>
@@ -78,23 +79,110 @@
   </header>
 
   <main>
-    <!-- Centered Editorial Hero (Three.js 3D TextGeometry + Cursor-Controlled Single Graph) -->
+    <!-- Centered Editorial Hero (Three.js 3D Letters + Grid Bar Graph + Venom CTA + 6 Side Feature Tiles) -->
     <section id="heroSection" class="hero-section" aria-label="Paisa Lens Hero">
       <canvas id="heroBgCanvas" class="hero-bg-canvas" aria-hidden="true"></canvas>
       <div class="hero-bottom-fade" aria-hidden="true"></div>
 
-      <div class="hero-center">
-        <h1 class="sr-only">Paisa Lens</h1>
-        <div id="hero3DStage" class="hero-3d-stage">
-          <canvas id="hero3DCanvas" aria-hidden="true"></canvas>
-          <span id="heroTextFallback" class="hero-text-fallback is-hidden" aria-hidden="true">Paisa Lens</span>
+      <div class="hero-layout">
+        <!-- Left Gutter Tiles (Desktop) -->
+        <div class="tiles-col tiles-col-left">
+          <div class="tile-wrap tile-offset-1">
+            <button type="button" class="feature-tile" aria-label="Spending insights" aria-describedby="tile-tip-1">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 20V10M12 20V4M6 20v-6"/>
+              </svg>
+            </button>
+            <div id="tile-tip-1" class="tile-card" role="tooltip">
+              <strong>Spending insights</strong>
+              <span>Category breakdowns, monthly trends, and top merchant rankings.</span>
+            </div>
+          </div>
+
+          <div class="tile-wrap tile-offset-2">
+            <button type="button" class="feature-tile" aria-label="Anomaly alerts" aria-describedby="tile-tip-2">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              </svg>
+            </button>
+            <div id="tile-tip-2" class="tile-card" role="tooltip">
+              <strong>Anomaly alerts</strong>
+              <span>Flags unusual spending spikes using Z-score and IQR.</span>
+            </div>
+          </div>
+
+          <div class="tile-wrap tile-offset-3">
+            <button type="button" class="feature-tile" aria-label="Savings guidance" aria-describedby="tile-tip-3">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 8v4l3 2"/>
+              </svg>
+            </button>
+            <div id="tile-tip-3" class="tile-card" role="tooltip">
+              <strong>Savings guidance</strong>
+              <span>Actionable Gemini AI tips from anonymized summaries.</span>
+            </div>
+          </div>
         </div>
-        <p class="hero-desc">
-          Turn any bank statement PDF into clear spending insights, anomaly alerts, and savings guidance.
-        </p>
-        <div class="hero-ctas">
-          <a href="#what-we-do" class="btn btn-accent hero-btn">Explore</a>
-          <a href="/dashboard" class="btn hero-btn hero-btn-secondary">Use</a>
+
+        <!-- Center Hero Core -->
+        <div class="hero-center">
+          <h1 class="sr-only">Paisa Lens</h1>
+          <div id="hero3DStage" class="hero-3d-stage">
+            <canvas id="hero3DCanvas" aria-hidden="true"></canvas>
+            <span id="heroTextFallback" class="hero-text-fallback is-hidden" aria-hidden="true">Paisa Lens</span>
+          </div>
+          <p class="hero-desc">
+            Turn any bank statement PDF into clear spending insights, anomaly alerts, and savings guidance.
+          </p>
+
+          <div id="venomStage" class="venom-stage">
+            <canvas id="venomGlCanvas" class="venom-gl-canvas" aria-hidden="true"></canvas>
+            <button id="tryNowBtn" type="button" class="venom-pill" onclick="window.location.href='/dashboard'">
+              Try now
+            </button>
+          </div>
+          <p class="hero-no-signin">No sign in required</p>
+        </div>
+
+        <!-- Right Gutter Tiles (Desktop) -->
+        <div class="tiles-col tiles-col-right">
+          <div class="tile-wrap tile-offset-4">
+            <button type="button" class="feature-tile" aria-label="Any bank statement PDF" aria-describedby="tile-tip-4">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6M8 13h8M8 17h5"/>
+              </svg>
+            </button>
+            <div id="tile-tip-4" class="tile-card tile-card-right" role="tooltip">
+              <strong>Any bank statement PDF</strong>
+              <span>Extracts Indian bank tables, dates, and Rupee amounts.</span>
+            </div>
+          </div>
+
+          <div class="tile-wrap tile-offset-5">
+            <button type="button" class="feature-tile" aria-label="Clear categories" aria-describedby="tile-tip-5">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h10M4 18h14"/>
+              </svg>
+            </button>
+            <div id="tile-tip-5" class="tile-card tile-card-right" role="tooltip">
+              <strong>Clear categories</strong>
+              <span>Auto-tags 12 spending groups with instant manual edits.</span>
+            </div>
+          </div>
+
+          <div class="tile-wrap tile-offset-6">
+            <button type="button" class="feature-tile" aria-label="Privacy" aria-describedby="tile-tip-6">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </button>
+            <div id="tile-tip-6" class="tile-card tile-card-right" role="tooltip">
+              <strong>Privacy</strong>
+              <span>No bank login required; raw PDFs deleted immediately.</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
