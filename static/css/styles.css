@@ -153,6 +153,7 @@ select {
   font-size: 0.875rem;
   font-weight: 500;
   text-decoration: none;
+  cursor: pointer;
   white-space: nowrap;
   transition:
     background-color var(--duration-fast) var(--ease-out),
@@ -273,6 +274,7 @@ select {
   background: var(--bg-canvas);
   padding: 40px 24px;
   text-align: center;
+  cursor: pointer;
   transition:
     border-color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
@@ -404,6 +406,7 @@ select {
   font-size: 0.9rem;
   font-weight: 500;
   color: var(--ink-secondary);
+  cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   transition: color var(--duration-fast) var(--ease-out);
@@ -548,6 +551,7 @@ select {
   font-size: 0.8125rem;
   font-weight: 500;
   border-radius: 4px;
+  cursor: pointer;
   color: var(--ink-secondary);
 }
 
@@ -768,6 +772,7 @@ select {
   font-weight: 600;
   color: var(--ink-secondary);
   background: var(--bg-canvas);
+  cursor: pointer;
   user-select: none;
   white-space: nowrap;
 }
