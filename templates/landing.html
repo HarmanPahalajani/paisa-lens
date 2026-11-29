@@ -22,8 +22,16 @@
   <link rel="stylesheet" href="/static/css/tokens.css" />
   <link rel="stylesheet" href="/static/css/styles.css" />
   <link rel="stylesheet" href="/static/css/landing.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
   <script src="/static/js/theme.js" defer></script>
-  <script src="/static/js/landing_hero.js" defer></script>
+  <script type="module" src="/static/js/landing_hero.js"></script>
 </head>
 <body>
   <header class="landing-nav">
@@ -70,16 +78,54 @@
   </header>
 
   <main>
-    <!-- Centered Editorial Hero (3D interactive letters + animated analytics backdrop) -->
+    <!-- Centered Editorial Hero (Three.js 3D TextGeometry + Visible Animated Analytics Backdrop) -->
     <section id="heroSection" class="hero-section" aria-label="Paisa Lens Hero">
-      <canvas id="heroAnalyticsCanvas" aria-hidden="true"></canvas>
+      <svg id="heroAnalyticsSvg" class="hero-analytics-svg" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <pattern id="analyticsGrid" width="56" height="56" patternUnits="userSpaceOnUse">
+            <path d="M 56 0 L 0 0 0 56" fill="none" stroke="currentColor" stroke-width="1" />
+          </pattern>
+        </defs>
+        <g class="analytics-grid-layer">
+          <rect x="-56" y="-56" width="1552" height="912" fill="url(#analyticsGrid)" />
+        </g>
+
+        <g class="analytics-bars-layer">
+          <rect class="a-bar" style="--i:0;--s:0.42" x="40" y="590" width="28" height="210" rx="4" />
+          <rect class="a-bar" style="--i:1;--s:0.64" x="128" y="540" width="28" height="260" rx="4" />
+          <rect class="a-bar a-bar-alt" style="--i:2;--s:0.51" x="216" y="575" width="28" height="225" rx="4" />
+          <rect class="a-bar" style="--i:3;--s:0.78" x="304" y="495" width="28" height="305" rx="4" />
+          <rect class="a-bar" style="--i:4;--s:0.48" x="392" y="585" width="28" height="215" rx="4" />
+          <rect class="a-bar a-bar-alt" style="--i:5;--s:0.86" x="480" y="470" width="28" height="330" rx="4" />
+          <rect class="a-bar" style="--i:6;--s:0.58" x="568" y="555" width="28" height="245" rx="4" />
+          <rect class="a-bar" style="--i:7;--s:0.72" x="656" y="515" width="28" height="285" rx="4" />
+          <rect class="a-bar a-bar-alt" style="--i:8;--s:0.62" x="744" y="545" width="28" height="255" rx="4" />
+          <rect class="a-bar" style="--i:9;--s:0.89" x="832" y="460" width="28" height="340" rx="4" />
+          <rect class="a-bar" style="--i:10;--s:0.54" x="920" y="565" width="28" height="235" rx="4" />
+          <rect class="a-bar a-bar-alt" style="--i:11;--s:0.81" x="1008" y="485" width="28" height="315" rx="4" />
+          <rect class="a-bar" style="--i:12;--s:0.66" x="1096" y="535" width="28" height="265" rx="4" />
+          <rect class="a-bar" style="--i:13;--s:0.94" x="1184" y="445" width="28" height="355" rx="4" />
+          <rect class="a-bar a-bar-alt" style="--i:14;--s:0.59" x="1272" y="550" width="28" height="250" rx="4" />
+          <rect class="a-bar" style="--i:15;--s:0.76" x="1360" y="505" width="28" height="295" rx="4" />
+        </g>
+
+        <g class="analytics-lines-layer" fill="none">
+          <path id="trendPathPrimary" class="a-line a-line-primary" d="M 0 610 C 180 570, 290 480, 460 510 C 630 540, 740 390, 930 420 C 1110 448, 1250 320, 1440 350" />
+          <path id="trendPathSecondary" class="a-line a-line-secondary" d="M 0 380 C 210 340, 340 430, 540 365 C 740 300, 880 390, 1080 310 C 1230 250, 1340 285, 1440 245" />
+          <circle id="travelDotPrimary" class="a-dot a-dot-primary" r="5" cx="0" cy="610" />
+          <circle id="travelDotSecondary" class="a-dot a-dot-secondary" r="4.5" cx="0" cy="380" />
+        </g>
+      </svg>
+
       <div class="hero-accent-glow" aria-hidden="true"></div>
       <div class="hero-vignette" aria-hidden="true"></div>
 
       <div class="hero-center">
-        <h1 id="heroTitle3D" class="hero-title-3d" aria-label="Paisa Lens">
-          <span class="letter-3d" aria-hidden="true">P</span><span class="letter-3d" aria-hidden="true">a</span><span class="letter-3d" aria-hidden="true">i</span><span class="letter-3d" aria-hidden="true">s</span><span class="letter-3d" aria-hidden="true">a</span><span class="letter-space" aria-hidden="true">&nbsp;</span><span class="letter-3d" aria-hidden="true">L</span><span class="letter-3d" aria-hidden="true">e</span><span class="letter-3d" aria-hidden="true">n</span><span class="letter-3d" aria-hidden="true">s</span>
-        </h1>
+        <h1 class="sr-only">Paisa Lens</h1>
+        <div id="hero3DStage" class="hero-3d-stage">
+          <canvas id="hero3DCanvas" aria-hidden="true"></canvas>
+          <span id="heroTextFallback" class="hero-text-fallback is-hidden" aria-hidden="true">Paisa Lens</span>
+        </div>
         <p class="hero-desc">
           Turn any bank statement PDF into clear spending insights, anomaly alerts, and savings guidance.
         </p>

@@ -137,7 +137,8 @@ def test_landing_and_dashboard_routes(client):
     r_home = client.get("/")
     assert r_home.status_code == 200
     assert b"Paisa Lens" in r_home.data
-    assert b"heroAnalyticsCanvas" in r_home.data
+    assert b"hero3DCanvas" in r_home.data
+    assert b"heroAnalyticsSvg" in r_home.data
 
     r_dash = client.get("/dashboard")
     assert r_dash.status_code == 200
