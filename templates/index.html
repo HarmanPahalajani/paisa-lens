@@ -8,9 +8,10 @@
     (() => {
       try {
         const saved = localStorage.getItem("paisaLensTheme");
-        const dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-      } catch {}
+        document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
     })();
   </script>
   <link rel="icon" type="image/svg+xml" href="/static/img/paisa-lens-logo.svg" />

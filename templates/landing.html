@@ -8,9 +8,10 @@
     (() => {
       try {
         const saved = localStorage.getItem("paisaLensTheme");
-        const dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-      } catch {}
+        document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
     })();
   </script>
   <link rel="icon" type="image/svg+xml" href="/static/img/paisa-lens-logo.svg" />
@@ -69,13 +70,16 @@
   </header>
 
   <main>
-    <!-- Centered Editorial Hero (hero-61 + hero-46 + hero-70) -->
+    <!-- Centered Editorial Hero (3D interactive letters + animated analytics backdrop) -->
     <section id="heroSection" class="hero-section" aria-label="Paisa Lens Hero">
       <canvas id="heroAnalyticsCanvas" aria-hidden="true"></canvas>
+      <div class="hero-accent-glow" aria-hidden="true"></div>
       <div class="hero-vignette" aria-hidden="true"></div>
 
       <div class="hero-center">
-        <h1 class="hero-title">Paisa Lens</h1>
+        <h1 id="heroTitle3D" class="hero-title-3d" aria-label="Paisa Lens">
+          <span class="letter-3d" aria-hidden="true">P</span><span class="letter-3d" aria-hidden="true">a</span><span class="letter-3d" aria-hidden="true">i</span><span class="letter-3d" aria-hidden="true">s</span><span class="letter-3d" aria-hidden="true">a</span><span class="letter-space" aria-hidden="true">&nbsp;</span><span class="letter-3d" aria-hidden="true">L</span><span class="letter-3d" aria-hidden="true">e</span><span class="letter-3d" aria-hidden="true">n</span><span class="letter-3d" aria-hidden="true">s</span>
+        </h1>
         <p class="hero-desc">
           Turn any bank statement PDF into clear spending insights, anomaly alerts, and savings guidance.
         </p>
